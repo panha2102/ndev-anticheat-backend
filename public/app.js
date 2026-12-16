@@ -479,6 +479,47 @@ window.closeReportModal = function closeReportModal() {
   activeModalReport = null;
 };
 
+window.openClearHistoryModal = function openClearHistoryModal() {
+  const scopeSelect = document.getElementById('clearHistoryScope');
+  const ageSelect = document.getElementById('clearHistoryAge');
+  scopeSelect.value = reportFilterType || 'ALL';
+  ageSelect.value = '0';
+  document.getElementById('clearHistorySyncCounts').checked = true;
+  document.getElementById('clearHistoryModal').classList.remove('hidden');
+  updateClearHistoryPreview();
+};
+
+window.closeClearHistoryModal = function closeClearHistoryModal() {
+  document.getElementById('clearHistoryModal').classList.add('hidden');
+};
+
+async function updateClearHistoryPreview() {
+  const previewEl = document.getElementById('clearHistoryPreview');
+  const confirmBtn = document.getElementById('clearHistoryConfirmBtn');
+  const scope = document.getElementById('clearHistoryScope').value;
+  const olderThanDays = document.getElementById('clearHistoryAge').value;
+
+  previewEl.classList.remove('clear-preview-box--danger');
+  previewEl.textContent = 'កំពុងគណនាចំនួនទិន្នន័យ…';
+  confirmBtn.disabled = true;
+
+  try {
+    const qs = new URLSearchParams({ scope, olderThanDays });
+    const data = await api(`/api/admin/reports/clear-preview?${qs}`);
+    if (data.count === 0) {
+      previewEl.textContent = 'គ្មានរបាយការណ៍ដែលត្រូវលុបតាមលក្ខខណ្ឌនេះទេ។';
+      confirmBtn.disabled = true;
+    } else {
+      previewEl.classList.add('clear-preview-box--danger');
+      previewEl.textContent = `នឹងលុបរបាយការណ៍ចំនួន ${data.count} ចេញពីប្រព័ន្ធជាអចិន្ត្រៃយ៍ (មិនអាចស្ដារវិញបានទេ)។`;
+      confirmBtn.disabled = false;
+    }
+  } catch (err) {
+    previewEl.textContent = `មិនអាចគណនាទិន្នន័យបានទេ: ${err.message}`;
+    confirmBtn.disabled = true;
+  }
+}
+
 window.quickBanFromReport = async function quickBanFromReport() {
   if (!activeModalReport || !activeModalReport.hwid) return;
   const defaultReason =
@@ -892,10 +933,48 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('purgeTrackingBtn').addEventListener('click', async () => {
     if (!confirm('លុបរបាយការណ៍ប្រភេទ Tracking ទាំងអស់ដើម្បីសម្អាតទិន្នន័យមែនទេ?')) return;
-    const res = await api('/api/admin/reports/purge-tracking', { method: 'POST' });
-    toast(`បានសម្អាត ${res.deleted} tracking reports`, 'success');
-    loadReports();
-    loadNavBadges();
+    try {
+      const res = await api('/api/admin/reports/purge-tracking', { method: 'POST' });
+      toast(`បានសម្អាត ${res.deleted} tracking reports`, 'success');
+      reportPage = 1;
+      writeUrlState();
+      loadReports();
+      loadNavBadges();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
+
+  document.getElementById('clearHistoryBtn').addEventListener('click', openClearHistoryModal);
+  document.getElementById('clearHistoryScope').addEventListener('change', updateClearHistoryPreview);
+  document.getElementById('clearHistoryAge').addEventListener('change', updateClearHistoryPreview);
+
+  document.getElementById('clearHistoryForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const scope = document.getElementById('clearHistoryScope').value;
+    const olderThanDays = Number(document.getElementById('clearHistoryAge').value || 0);
+    const syncPlayerCounts = document.getElementById('clearHistorySyncCounts').checked;
+
+    const scopeLabel = document.getElementById('clearHistoryScope').selectedOptions[0]?.textContent || scope;
+    if (!confirm(`តើអ្នកពិតជាចង់សម្អាតទិន្នន័យ "${scopeLabel}" ជាអចិន្ត្រៃយ៍មែនទេ?`)) {
+      return;
+    }
+
+    await withBusyButton(e.currentTarget, async () => {
+      try {
+        const res = await api('/api/admin/reports/clear', {
+          method: 'POST',
+          body: { scope, olderThanDays, syncPlayerCounts },
+        });
+        toast(`បានសម្អាតប្រវត្តិរបាយការណ៍ចំនួន ${res.deleted} រួចរាល់។`, 'success');
+        closeClearHistoryModal();
+        reportPage = 1;
+        writeUrlState();
+        await Promise.all([loadReports(), loadNavBadges()]);
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    });
   });
 
   document.querySelectorAll('#banStatusTabs .tab-btn').forEach((btn) => {
@@ -1033,10 +1112,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeReportModal();
+    if (e.key === 'Escape') {
+      closeReportModal();
+      closeClearHistoryModal();
+    }
   });
   document.getElementById('reportModal').addEventListener('click', (e) => {
     if (e.target.id === 'reportModal') closeReportModal();
+  });
+  document.getElementById('clearHistoryModal').addEventListener('click', (e) => {
+    if (e.target.id === 'clearHistoryModal') closeClearHistoryModal();
   });
 
   try {

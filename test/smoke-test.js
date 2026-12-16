@@ -527,6 +527,51 @@ async function runTests() {
     assert.ok(lastMultipartBodyBytes > 500);
     console.log(`[SmokeTest] ✔ All 6 monitors + composite screen captured & forwarded to Discord/Dashboard!`);
 
+    // 13. Clear Data History (preview + scoped clear + full clear with player count resync)
+    res = await fetch(`${baseUrl}/api/admin/reports/clear-preview?scope=ALL&olderThanDays=0`, {
+      headers: authHeaders,
+    });
+    const previewAll = await res.json();
+    assert.equal(res.status, 200);
+    assert.equal(previewAll.success, true);
+    assert.ok(previewAll.count >= 4);
+
+    res = await fetch(`${baseUrl}/api/admin/reports/clear-preview?scope=TRACKING&olderThanDays=0`, {
+      headers: authHeaders,
+    });
+    const previewTracking = await res.json();
+    assert.equal(previewTracking.count, 2);
+
+    // Clear only TRACKING first
+    res = await fetch(`${baseUrl}/api/admin/reports/clear`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ scope: 'TRACKING', olderThanDays: 0, syncPlayerCounts: true }),
+    });
+    const clearTrackingRes = await res.json();
+    assert.equal(res.status, 200);
+    assert.equal(clearTrackingRes.deleted, 2);
+
+    // Clear remaining ALL reports and verify active bans remain intact while player counts sync to 0
+    res = await fetch(`${baseUrl}/api/admin/reports/clear`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ scope: 'ALL', olderThanDays: 0, syncPlayerCounts: true }),
+    });
+    const clearAllRes = await res.json();
+    assert.equal(res.status, 200);
+    assert.equal(clearAllRes.deleted, previewAll.count - 2);
+
+    res = await fetch(`${baseUrl}/api/admin/stats`, { headers: authHeaders });
+    const postClearStats = (await res.json()).stats;
+    assert.equal(postClearStats.totalReports, 0);
+    assert.ok(postClearStats.activeBans >= 1);
+
+    res = await fetch(`${baseUrl}/api/admin/players`, { headers: authHeaders });
+    const postClearPlayers = (await res.json()).items;
+    assert.ok(postClearPlayers.every((p) => p.report_count === 0 && p.ban_report_count === 0));
+    console.log(`[SmokeTest] ✔ Clear Data History (preview, scoped clear, full clear & counter resync) verified!`);
+
     console.log('\nALL SMOKE TESTS PASSED SUCCESSFULLY!');
   } finally {
     server.close();

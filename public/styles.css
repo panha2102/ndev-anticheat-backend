@@ -384,7 +384,7 @@ code, .mono {
   flex-wrap: wrap;
   flex: 1;
   min-width: 0;
-  max-width: 520px;
+  max-width: 680px;
 }
 
 .filter-bar .field-control {
@@ -878,6 +878,32 @@ tbody tr {
   max-height: 90dvh;
   overflow-y: auto;
   padding: var(--space-lg);
+}
+
+.modal-box--sm {
+  max-width: 540px;
+}
+
+.clear-preview-box {
+  padding: var(--space-sm) var(--space-md);
+  background-color: var(--color-paper);
+  border: var(--rule-hair) solid var(--color-rule-2);
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+
+.clear-preview-box--danger {
+  border-color: color-mix(in oklab, var(--color-error) 55%, var(--color-rule));
+  color: var(--color-error);
+}
+
+.modal-footer-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-xs);
+  flex-wrap: wrap;
+  padding-top: var(--space-xs);
 }
 
 .modal-actions {

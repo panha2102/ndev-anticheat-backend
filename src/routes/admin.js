@@ -193,6 +193,90 @@ router.get('/api/admin/reports', requireAdmin, (req, res) => {
   });
 });
 
+function buildClearReportsFilter(rawScope, rawOlderThanDays) {
+  const scope = String(rawScope || 'ALL').trim().toUpperCase();
+  const allowedScopes = ['ALL', 'ALERTS', 'BAN', 'WARNING', 'TRACKING'];
+  if (!allowedScopes.includes(scope)) {
+    const err = new Error('Invalid report clear scope');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const olderThanDays = Number(rawOlderThanDays || 0);
+  if (!Number.isFinite(olderThanDays) || olderThanDays < 0 || olderThanDays > 3650) {
+    const err = new Error('Invalid olderThanDays value');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const where = [];
+  const params = [];
+
+  if (['BAN', 'WARNING', 'TRACKING'].includes(scope)) {
+    where.push(`alert_type = ?`);
+    params.push(scope);
+  } else if (scope === 'ALERTS') {
+    where.push(`alert_type IN ('BAN', 'WARNING')`);
+  }
+
+  const daysInt = Math.floor(olderThanDays);
+  if (daysInt > 0) {
+    where.push(`datetime(created_at) <= datetime('now', ?)`);
+    params.push(`-${daysInt} days`);
+  }
+
+  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  return { scope, olderThanDays: daysInt, whereSql, params };
+}
+
+router.get('/api/admin/reports/clear-preview', requireAdmin, (req, res) => {
+  try {
+    const { scope, olderThanDays, whereSql, params } = buildClearReportsFilter(
+      req.query.scope,
+      req.query.olderThanDays
+    );
+    const count = db.get(`SELECT COUNT(*) AS c FROM reports ${whereSql}`, params)?.c || 0;
+    return res.json({ success: true, count, scope, olderThanDays });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
+
+router.post('/api/admin/reports/clear', requireAdmin, (req, res) => {
+  try {
+    const b = req.body || {};
+    const { scope, olderThanDays, whereSql, params } = buildClearReportsFilter(
+      b.scope,
+      b.olderThanDays ?? b.older_than_days
+    );
+    const syncPlayerCounts = b.syncPlayerCounts !== false;
+
+    let deleted = 0;
+    db.rawDb.exec('BEGIN');
+    try {
+      const info = db.run(`DELETE FROM reports ${whereSql}`, params);
+      deleted = Number(info.changes || 0);
+
+      if (syncPlayerCounts) {
+        db.run(
+          `UPDATE players
+           SET report_count = (SELECT COUNT(*) FROM reports WHERE reports.hwid = players.hwid),
+               ban_report_count = (SELECT COUNT(*) FROM reports WHERE reports.hwid = players.hwid AND reports.alert_type = 'BAN')`
+        );
+      }
+
+      db.rawDb.exec('COMMIT');
+    } catch (txErr) {
+      db.rawDb.exec('ROLLBACK');
+      throw txErr;
+    }
+
+    return res.json({ success: true, deleted, scope, olderThanDays, syncPlayerCounts });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
+
 router.get('/api/admin/reports/:id', requireAdmin, (req, res) => {
   const row = db.get(
     `SELECT r.*,

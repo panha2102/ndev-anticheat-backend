@@ -217,6 +217,7 @@
             <div class="filter-bar">
               <input type="text" id="reportSearch" class="field-control" aria-label="ស្វែងរករបាយការណ៍" placeholder="ស្វែងរកឈ្មោះ, Email, HWID, Discord ឬ Cheat…" />
               <button type="button" id="purgeTrackingBtn" class="btn btn-ghost btn-sm">លុប Tracking ចាស់ៗ</button>
+              <button type="button" id="clearHistoryBtn" class="btn btn-danger btn-sm">Clear Data History</button>
             </div>
           </div>
 
@@ -629,6 +630,62 @@
           <div id="modalIdentityCard" class="finding-item"></div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- CLEAR DATA HISTORY MODAL -->
+  <div id="clearHistoryModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="clearHistoryTitle">
+    <div class="modal-box modal-box--sm">
+      <div class="panel-header">
+        <div>
+          <h2 id="clearHistoryTitle">សម្អាតប្រវត្តិទិន្នន័យ (Clear Data History)</h2>
+          <div class="cell-sub">លុបប្រវត្តិរបាយការណ៍ និងរូបភាពអេក្រង់ចេញពីតារាង Reports (មិនប៉ះពាល់ដល់បញ្ជី HWID Ban ឡើយ)។</div>
+        </div>
+        <button type="button" onclick="closeClearHistoryModal()" class="btn btn-ghost btn-sm">បិទផ្ទាំង</button>
+      </div>
+
+      <form id="clearHistoryForm" class="form-grid">
+        <div class="field">
+          <label for="clearHistoryScope">ប្រភេទទិន្នន័យត្រូវលុប (Scope)</label>
+          <select id="clearHistoryScope" class="field-control">
+            <option value="ALL">របាយការណ៍ទាំងអស់ (All Reports — Ban, Warning, Tracking)</option>
+            <option value="ALERTS">Alerts (Ban &amp; Warning)</option>
+            <option value="BAN">តែរបាយការណ៍ Ban</option>
+            <option value="WARNING">តែរបាយការណ៍ Warning</option>
+            <option value="TRACKING">តែរបាយការណ៍ Tracking</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="clearHistoryAge">រយៈពេលទិន្នន័យ (Time Range)</label>
+          <select id="clearHistoryAge" class="field-control">
+            <option value="0">ទាំងអស់គ្រប់ពេលវេលា (All time)</option>
+            <option value="1">ចាស់ជាង ១ ថ្ងៃ (Older than 24 hours)</option>
+            <option value="7">ចាស់ជាង ៧ ថ្ងៃ (Older than 7 days)</option>
+            <option value="30">ចាស់ជាង ៣០ ថ្ងៃ (Older than 30 days)</option>
+          </select>
+        </div>
+
+        <div class="toggle-row">
+          <div>
+            <div class="cell-primary">ធ្វើបច្ចុប្បន្នភាពចំនួនរបាយការណ៍អ្នកលេង</div>
+            <div class="cell-sub">កែសម្រួល Report Count ក្នុងបញ្ជីអ្នកលេងឱ្យត្រូវតាមទិន្នន័យដែលនៅសល់</div>
+          </div>
+          <label class="toggle-wrap" for="clearHistorySyncCounts">
+            <span class="visually-hidden">Sync player report counters</span>
+            <input type="checkbox" id="clearHistorySyncCounts" class="toggle-input" checked />
+          </label>
+        </div>
+
+        <div id="clearHistoryPreview" class="clear-preview-box" role="status">
+          កំពុងគណនាចំនួនទិន្នន័យ…
+        </div>
+
+        <div class="modal-footer-actions">
+          <button type="button" onclick="closeClearHistoryModal()" class="btn btn-ghost">បោះបង់</button>
+          <button type="submit" id="clearHistoryConfirmBtn" class="btn btn-danger">លុបទិន្នន័យឥឡូវនេះ (Clear History)</button>
+        </div>
+      </form>
     </div>
   </div>
 
